@@ -1,0 +1,28 @@
+{
+  "source": "Ryanair Fare Finder (services-api.ryanair.com/farfnd/v4/oneWayFares)",
+  "method": "GET",
+  "window": {
+    "dateFrom": "2026-08-27",
+    "dateTo": "2026-11-25"
+  },
+  "fares": [
+    {
+      "route": "WRO->VLC",
+      "destinationName": "Valencia",
+      "departureDate": "2026-09-30T14:05:00",
+      "priceValue": 77.35,
+      "currency": "PLN",
+      "flightNumber": "FR4307",
+      "link": "https://www.ryanair.com/pl/pl/trip/flights/select?adults=1&teens=0&children=0&infants=0&dateOut=2026-09-30&isMacroHidden=false&discount=0&originIata=WRO&destinationIata=VLC&isReturn=false&isFutureBookingOpen=false&fromPrice=&toPrice=&outboundFromHour=0&outboundToHour=23&cameFrom=home"
+    },
+    {
+      "route": "WRO->GRO",
+      "destinationName": "Barcelona Girona",
+      "departureDate": "2026-10-29T07:30:00",
+      "priceValue": 95.0,
+      "currency": "PLN",
+      "flightNumber": "FR7590",
+      "link": "https://www.ryanair.com/pl/pl/trip/flights/select?adults=1&teens=0&children=0&infants=0&dateOut=2026-10-29&isMacroHidden=false&discount=0&originIata=WRO&destinationIata=GRO&isReturn=false&isFutureBookingOpen=false&fromPrice=&toPrice=&outboundFromHour=0&outboundToHour=23&cameFrom=home"
+    }
+  ]
+}

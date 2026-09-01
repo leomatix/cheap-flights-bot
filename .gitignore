@@ -1,0 +1,10 @@
+# Secrets — never commit these
+.env
+
+# Runtime data
+*.db
+bot.log
+
+# Python
+__pycache__/
+*.pyc
