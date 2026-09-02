@@ -142,7 +142,6 @@ values. `.env`, `*.db`, `bot.log` and Python cache files are git-ignored.
 
 ## Scope & Limitations
 
-- **Airlines:** Ryanair + Wizz Air only, both via their unofficial public APIs (no official access).
-- **Origin:** Poland — WRO (Wrocław) by default, or any of the 12 registered Polish airports.
-- **Destinations:** Europe plus Egypt and Morocco (41 countries). No worldwide search.
+- **Airlines:** Ryanair + Wizz Air only, via their unofficial public APIs (no official access).
+- **Coverage:** Europe plus Egypt and Morocco — search from any airport; Wrocław (WRO) is only the default origin.
 - **Prices are "from" fares** and may differ at booking. The APIs are unofficial and may change or break without notice.
