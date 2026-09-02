@@ -139,3 +139,10 @@ instead of bypassing it).
 Secrets are read from **environment variables** (or `.env`), are never logged,
 and are never written into source files. The git history contains no secret
 values. `.env`, `*.db`, `bot.log` and Python cache files are git-ignored.
+
+## Scope & Limitations
+
+- **Airlines:** Ryanair + Wizz Air only, both via their unofficial public APIs (no official access).
+- **Origin:** Poland — WRO (Wrocław) by default, or any of the 12 registered Polish airports.
+- **Destinations:** Europe plus Egypt and Morocco (41 countries). No worldwide search.
+- **Prices are "from" fares** and may differ at booking. The APIs are unofficial and may change or break without notice.
