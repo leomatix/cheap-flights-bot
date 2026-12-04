@@ -30,11 +30,23 @@ def _notify_text(base: str, offer: dict) -> str:
     return text
 
 
-def fmt_price(value: float) -> str:
-    """77.0 -> '77 zł'; 77.35 -> '77,35 zł'."""
+_CURRENCY_SYMBOL = {
+    "PLN": "zł", "EUR": "€", "GBP": "£", "USD": "$", "CHF": "CHF",
+    "CZK": "Kč", "DKK": "kr", "NOK": "kr", "SEK": "kr", "HUF": "Ft",
+    "RON": "lei", "BGN": "лв", "ISK": "kr", "TRY": "₺", "ILS": "₪",
+    "MAD": "MAD", "EGP": "EGP", "JOD": "JOD",
+}
+
+
+def fmt_price(value: float, currency: str | None = "PLN") -> str:
+    """77.0 -> '77 zł'; 77.35 -> '77,35 zł'. Currency-aware symbol.
+
+    Falls back to the raw ISO code when the symbol is unknown."""
+    code = (currency or "PLN").upper()
+    symbol = _CURRENCY_SYMBOL.get(code, code)
     if abs(value - round(value)) < 0.005:
-        return f"{round(value)} zł"
-    return f"{value:.2f} zł".replace(".", ",")
+        return f"{round(value)} {symbol}"
+    return f"{value:.2f} {symbol}".replace(".", ",")
 
 
 def fmt_date(iso_date: str) -> str:
@@ -76,7 +88,7 @@ async def _check_one(bot, alert) -> dict | None:
         logger.info("alert #%s: no prices %s->%s", alert_id, departure, arrival)
         return None
 
-    storage.add_history(departure, arrival, price["date"], price["price_pln"])
+    storage.add_history(departure, arrival, price["date"], price["price"])
 
     threshold = alert["threshold_pln"]
     baseline = alert["baseline_pln"]
@@ -85,36 +97,38 @@ async def _check_one(bot, alert) -> dict | None:
 
     text = None
     if threshold is not None:
-        below = price["price_pln"] <= threshold
-        new_low = last_notified is None or price["price_pln"] < last_notified
+        below = price["price"] <= threshold
+        new_low = last_notified is None or price["price"] < last_notified
         if below and new_low:
             dt = fmt_datetime(price["date"], price.get("dep_time"),
                               price.get("arr_time"))
             text = _notify_text(
-                f"🔔 {departure}→{arrival}: {fmt_price(price['price_pln'])} "
+                f"🔔 {departure}→{arrival}: {fmt_price(price['price'], price.get('currency'))} "
                 f"({dt}) — below threshold {fmt_price(threshold)} (alert #{alert_id})",
                 price)
             storage.update_alert_state(alert_id,
-                                       last_notified_price=price["price_pln"],
+                                       last_notified_price=price["price"],
                                        last_notified_at=now)
     else:
-        if baseline is not None and price["price_pln"] < baseline:
+        if baseline is not None and price["price"] < baseline:
             dt = fmt_datetime(price["date"], price.get("dep_time"),
                               price.get("arr_time"))
             text = _notify_text(
                 f"🔔 New lowest {departure}→{arrival}: "
-                f"{fmt_price(price['price_pln'])} ({dt}) (alert #{alert_id})",
+                f"{fmt_price(price['price'], price.get('currency'))} ({dt}) (alert #{alert_id})",
                 price)
-            storage.update_alert_state(alert_id, baseline_pln=price["price_pln"])
+            storage.update_alert_state(alert_id, baseline_pln=price["price"])
 
     if text is None:
         return None
 
     await bot.send_message(chat_id=alert["chat_id"], text=text, parse_mode="HTML")
-    logger.info("alert #%s: sent notification %s->%s %.2f PLN",
-                alert_id, departure, arrival, price["price_pln"])
+    logger.info("alert #%s: sent notification %s->%s %.2f %s",
+                alert_id, departure, arrival, price["price"],
+                price.get("currency", "PLN"))
     return {"alert_id": alert_id, "route": f"{departure}->{arrival}",
-            "price_pln": price["price_pln"], "date": price["date"]}
+            "price": price["price"], "currency": price.get("currency", "PLN"),
+            "date": price["date"]}
 
 
 async def check_all_alerts(bot) -> list[dict]:

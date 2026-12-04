@@ -3,10 +3,10 @@
 
 Source: POST https://be.wizzair.com/{ver}/Api/asset/farechart (no key).
 Facts established during reconnaissance (#13, #14):
-  - version: 29.14.0 (changes — update when the API changes)
+  - version: 29.29.0 (changes — update when the API changes)
   - dayInterval: 3..10 (10 = max; above 400 DayIntervalMustBeLessOrEqualTo10)
   - coverage: ~2*dayInterval+1 days around the date (interval=10 → ~21 days)
-  - prices in PLN (price.amount), date without times, priceType "noData" = no flight
+  - prices carry currencyCode (price.amount + price.currencyCode), date without times, priceType "noData" = no flight
   - on 429: do not fight it — return [] and log "Wizz rate-limited" (no secrets)
 
 Wizz routes from WRO confirmed empirically (farechart returns prices): EIN, LTN, DTM.
@@ -25,7 +25,7 @@ logger = logging.getLogger("flightbot.wizz")
 
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0 Safari/537.36")
-VERSION = "29.14.0"
+VERSION = "29.29.0"
 FARECHART_URL = f"https://be.wizzair.com/{VERSION}/Api/asset/farechart"
 THROTTLE = 0.7  # seconds between farechart calls
 
@@ -41,7 +41,7 @@ WIZZ_ROUTES = {("WRO", "EIN"), ("WRO", "LTN"), ("WRO", "DTM")}
 
 def build_wizz_url(dep: str, arr: str, date_iso: str) -> str:
     """Wizz search deep-link (verified: HTTP 200, route/date preserved)."""
-    return f"https://wizzair.com/pl-pl/booking/select/{dep}/{arr}/{date_iso}"
+    return f"https://wizzair.com/pl-pl/booking/select-flight/{dep}/{arr}/{date_iso}"
 
 
 def booking_link_html(dep: str, arr: str, date_iso: str | None) -> str:
@@ -116,7 +116,8 @@ async def _farechart(dep: str, arr: str, date_iso: str, interval: int) -> list[d
             "arrival": code,
             "arrival_name": config.DESTINATIONS.get(code, ""),
             "country": config.COUNTRY.get(code, ""),
-            "price_pln": float(amount),
+            "price": float(amount),
+            "currency": (p.get("currencyCode") or "PLN").upper(),
             "date": (f.get("date") or "")[:10],
             "dep_time": None,
             "arr_time": None,
@@ -140,7 +141,7 @@ async def get_cheapest(dep: str, arr: str,
         fares = await _farechart(dep, arr, center, interval)
         for f in fares:
             if date_from <= f["date"] <= date_to:
-                if best is None or f["price_pln"] < best["price_pln"]:
+                if best is None or f["price"] < best["price"]:
                     best = f
     return [best] if best else []
 
@@ -188,7 +189,7 @@ async def get_ranking_with_wizz(dep: str, date_from: str, date_to: str,
         wizz_results.extend(r)
 
     merged = base + wizz_results
-    merged.sort(key=lambda f: f["price_pln"])
+    merged.sort(key=lambda f: f["price"])
     return merged
 
 
@@ -208,5 +209,5 @@ async def search_route(dep: str, arr: str,
         results.extend(await get_cheapest(dep, arr, date_from, date_to))
     except Exception as exc:  # noqa: BLE001
         logger.warning("Wizz in search_route %s->%s: %s", dep, arr, type(exc).__name__)
-    results.sort(key=lambda f: f["price_pln"])
+    results.sort(key=lambda f: f["price"])
     return results

@@ -268,7 +268,7 @@ def _fare_line(f: dict, name: str, country: str = "", rank: int | None = None,
     parts.append(label)
     if country:
         parts.append(f"({country})")
-    parts.append(f"— {alerts.fmt_price(f['price_pln'])} ("
+    parts.append(f"— {alerts.fmt_price(f['price'], f.get('currency'))} ("
                  f"{alerts.fmt_datetime(f['date'], f.get('dep_time'), f.get('arr_time'))})")
     base = htmlmod.escape(" ".join(parts))
     line = f"{base} · {f.get('airline', config.AIRLINE)}"
@@ -285,7 +285,7 @@ def _route_offers_html(offers: list[dict]) -> str:
     for o in offers:
         base = htmlmod.escape(
             f"{o['departure']}→{o['arrival']}: {o.get('airline', '')} "
-            f"{alerts.fmt_price(o['price_pln'])} "
+            f"{alerts.fmt_price(o['price'], o.get('currency'))} "
             f"({alerts.fmt_datetime(o['date'], o.get('dep_time'), o.get('arr_time'))})"
         )
         line = base
@@ -300,7 +300,7 @@ def _flight_line(f: dict, highlight: bool = False) -> str:
     """Row of a flight list. highlight=True → ⭐ + bold (a <a> link works inside <b>)."""
     base = htmlmod.escape(
         f"• {alerts.fmt_datetime(f['date'], f.get('dep_time'), f.get('arr_time'))}"
-        f" — {alerts.fmt_price(f['price_pln'])} · {f.get('airline', config.AIRLINE)}"
+        f" — {alerts.fmt_price(f['price'], f.get('currency'))} · {f.get('airline', config.AIRLINE)}"
     )
     link = wizz.offer_link_html(f)
     line = base + (f" · {link}" if link else "")
@@ -418,7 +418,7 @@ async def fanout(departures: list[str], dest_codes: set[str] | None,
             else:
                 results.extend(x)
 
-    results.sort(key=lambda f: f["price_pln"])
+    results.sort(key=lambda f: f["price"])
     return results, truncated, checked, errored
 
 
@@ -461,13 +461,13 @@ async def _airline_check_answer(parsed: dict, dep_codes: list[str],
         if res2:
             b = res2[0]
             msg += (f"\n💡 {other}: {b['departure']}→{b['arrival']} "
-                    f"{alerts.fmt_price(b['price_pln'])} "
+                    f"{alerts.fmt_price(b['price'], b.get('currency'))} "
                     f"({alerts.fmt_datetime(b['date'], b.get('dep_time'), b.get('arr_time'))}).")
         return msg
 
     lines = [f"✈️ {airline} from {from_gen} to {target} ({d1}..{d2}):"]
     for f in results[:8]:
-        lines.append(f"• {f['departure']}→{f['arrival']}: {alerts.fmt_price(f['price_pln'])} "
+        lines.append(f"• {f['departure']}→{f['arrival']}: {alerts.fmt_price(f['price'], f.get('currency'))} "
                      f"({alerts.fmt_datetime(f['date'], f.get('dep_time'), f.get('arr_time'))})")
     found = {f["departure"] for f in results}
     empty = [c for c in checked if c not in found]  # only actually checked
@@ -584,15 +584,15 @@ async def answer_query(query: str, today_iso: str,
             flights += await wizz.get_flights(dep, arr, d1, d2)
         except Exception as exc:  # noqa: BLE001
             logger.warning("get_flights Wizz %s->%s: %s", dep, arr, type(exc).__name__)
-        flights.sort(key=lambda f: (f["date"], f["price_pln"]))
+        flights.sort(key=lambda f: (f["date"], f["price"]))
         if not flights:
             return f"No flights found for {dep}→{arr} in this period."
-        min_price = min(f["price_pln"] for f in flights)
+        min_price = min(f["price"] for f in flights)
         cap = 20
         lines = [htmlmod.escape(f"✈️ {dep}→{arr} ({d1}..{d2}):"),
                  htmlmod.escape("⭐ = cheapest in this period")]
         for f in flights[:cap]:
-            lines.append(_flight_line(f, highlight=(f["price_pln"] == min_price)))
+            lines.append(_flight_line(f, highlight=(f["price"] == min_price)))
         if len(flights) > cap:
             lines.append(f"… and {len(flights) - cap} more.")
         return "\n".join(lines)
@@ -804,7 +804,7 @@ async def cmd_alert(message: Message, command: CommandObject) -> None:
                                      threshold_pln=threshold)
         desc = f"threshold {alerts.fmt_price(threshold)}"
     else:
-        baseline = current["price_pln"] if current else None
+        baseline = current["price"] if current else None
         alert_id = storage.add_alert(str(message.chat.id),
                                      config.DEFAULT_DEPARTURE, arrival,
                                      baseline_pln=baseline)
@@ -813,7 +813,7 @@ async def cmd_alert(message: Message, command: CommandObject) -> None:
     if current:
         await message.answer(
             f"✅ Alert #{alert_id}: {config.DEFAULT_DEPARTURE}→{arrival}, {desc}. "
-            f"Currently: {alerts.fmt_price(current['price_pln'])} ({current['date']})."
+            f"Currently: {alerts.fmt_price(current['price'], current.get('currency'))} ({current['date']})."
         )
     else:
         await message.answer(
@@ -865,7 +865,7 @@ async def cmd_teraz(message: Message) -> None:
         await message.answer("Error while checking, try again in a moment.")
         return
     if sent:
-        summary = "; ".join(f"{s['route']} {alerts.fmt_price(s['price_pln'])}"
+        summary = "; ".join(f"{s['route']} {alerts.fmt_price(s['price'], s.get('currency'))}"
                             for s in sent)
         await message.answer(f"✅ Sent {len(sent)} notifications: {summary}")
     else:

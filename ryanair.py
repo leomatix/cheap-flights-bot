@@ -90,7 +90,8 @@ async def _fetch_all(departure: str, date_from: str, date_to: str) -> list[dict]
             "arrival": out["arrivalAirport"]["iataCode"],
             "arrival_name": out["arrivalAirport"]["name"],
             "country": out["arrivalAirport"].get("countryName"),
-            "price_pln": float(value),
+            "price": float(value),
+            "currency": (price.get("currencyCode") or "PLN").upper(),
             "date": out["departureDate"][:10],
             "dep_time": _hhmm(out.get("departureDate")),
             "arr_time": _hhmm(out.get("arrivalDate")),
@@ -106,7 +107,7 @@ async def get_cheapest(departure: str, arrival: str,
     """Cheapest one-way flight on the departure→arrival route in the date window.
 
     No dates = today .. today+90 days. Returns a list (0 or 1 element):
-    [{"price_pln", "date", "departure", "arrival", ...}]. No flights → [].
+    [{"price", "currency", "date", "departure", "arrival", ...}]. No flights → [].
     """
     df, dt = _resolve(departure, date_from, date_to)
     fares = await _fetch_all(departure, df, dt)
@@ -126,7 +127,7 @@ async def get_all(departure: str,
     fares = await _fetch_all(departure, df, dt)
     if destinations is not None:
         fares = [f for f in fares if f["arrival"] in destinations]
-    return sorted(fares, key=lambda f: f["price_pln"])
+    return sorted(fares, key=lambda f: f["price"])
 
 
 async def _get_available_dates(dep: str, arr: str,
